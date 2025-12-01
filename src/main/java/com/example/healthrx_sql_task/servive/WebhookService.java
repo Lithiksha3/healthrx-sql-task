@@ -65,17 +65,20 @@ public class WebhookService {
 
     private String buildFinalSqlQuery() {
 
-        String regNo = "YOUR_REG_NO";
-
-        String digits = regNo.replaceAll("\\D+", "");
-        String lastTwo = digits.substring(digits.length() - 2);
-        int lastTwoNumber = Integer.parseInt(lastTwo);
-
-        if (lastTwoNumber % 2 == 1) {
-            return "SELECT ...";   // Question 1 SQL here
-        } else {
-            return "SELECT ...";   // Question 2 SQL here
-        }
+       return "WITH qualified AS ( " +
+           "SELECT d.DEPARTMENT_ID, d.DEPARTMENT_NAME, e.EMP_ID, e.FIRST_NAME, e.LAST_NAME, " +
+           "TIMESTAMPDIFF(YEAR, e.DOB, DATE(p.PAYMENT_TIME)) AS age_years, " +
+           "ROW_NUMBER() OVER (PARTITION BY d.DEPARTMENT_ID ORDER BY p.PAYMENT_TIME, e.EMP_ID) AS rn " +
+           "FROM DEPARTMENT d " +
+           "JOIN EMPLOYEE e ON e.DEPARTMENT = d.DEPARTMENT_ID " +
+           "JOIN PAYMENTS p ON p.EMP_ID = e.EMP_ID " +
+           "WHERE p.AMOUNT > 70000 " +
+           ") " +
+           "SELECT DEPARTMENT_NAME, AVG(age_years) AS AVERAGE_AGE, " +
+           "GROUP_CONCAT(CASE WHEN rn <= 10 THEN CONCAT(FIRST_NAME, ' ', LAST_NAME) END ORDER BY rn SEPARATOR ', ') AS EMPLOYEE_LIST " +
+           "FROM qualified " +
+           "GROUP BY DEPARTMENT_ID, DEPARTMENT_NAME " +
+           "ORDER BY DEPARTMENT_ID DESC";
     }
 
     private void submitFinalQuery(String webhookUrl, String accessToken, String finalQuery) {
